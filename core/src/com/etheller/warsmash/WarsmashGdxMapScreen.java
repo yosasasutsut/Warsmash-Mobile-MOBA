@@ -1048,6 +1048,11 @@ public class WarsmashGdxMapScreen implements InputProcessor, Screen, TouchTarget
 		return this.meleeUI.mobileControlPointer(pointerId, action, x, y);
 	}
 
+	@Override
+	public void cancelMobileControls() {
+		this.meleeUI.cancelMobileControls();
+	}
+
 	private static class Message {
 		private final float time;
 		private final String text;

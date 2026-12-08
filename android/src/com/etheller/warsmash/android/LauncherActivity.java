@@ -243,6 +243,9 @@ public class LauncherActivity extends AndroidApplication {
 		return id != 0 ? getString(id) : key;
 	}
 
+	/** Startup with the chosen game data has begun and not finished; see {@link #markStartup}. */
+	private boolean startupPending;
+
 	@Override
 	protected void onCreate(final Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
@@ -272,11 +275,11 @@ public class LauncherActivity extends AndroidApplication {
 		}
 		this.cache = this.ini == null ? null : SkinCache.forConfiguration(this, this.ini, chosenSkin());
 		if ((this.cache == null) || !DataFolderCheck.hasGameData(this.ini.get("DataSources"))) {
-			CrashLogs.setStartupIncomplete(this, false);
+			markStartup(false);
 			openGameData();
 			return;
 		}
-		CrashLogs.setStartupIncomplete(this, true);
+		markStartup(true);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 		}
@@ -465,6 +468,10 @@ public class LauncherActivity extends AndroidApplication {
 	@Override
 	protected void onResume() {
 		super.onResume();
+		// Paused during startup: watch for a crash again now that the launcher is back in front.
+		if (this.startupPending) {
+			CrashLogs.setStartupIncomplete(this, true);
+		}
 		this.resumed = true;
 		currentActivity = this;
 		ProfileStorageAndroid.mirror(this.profiles);
@@ -477,8 +484,15 @@ public class LauncherActivity extends AndroidApplication {
 		updateMusic();
 	}
 
+	/** Whether startup with the chosen game data is still in progress, so a crash now counts as a startup crash. */
+	private void markStartup(final boolean pending) {
+		this.startupPending = pending;
+		CrashLogs.setStartupIncomplete(this, pending);
+	}
+
 	@Override
 	protected void onPause() {
+		// The system may end a paused app without a crash, so the flag is cleared here and set again on resume.
 		CrashLogs.setStartupIncomplete(this, false);
 		this.resumed = false;
 		this.lanClock.removeCallbacks(this.lanTick);
@@ -704,7 +718,7 @@ public class LauncherActivity extends AndroidApplication {
 	}
 
 	void showAfterPrep() {
-		CrashLogs.setStartupIncomplete(this, false);
+		markStartup(false);
 		final int next = this.afterPrep;
 		this.afterPrep = PAGE_HOME;
 		this.prepPage.prepDone = 0;
@@ -993,7 +1007,7 @@ public class LauncherActivity extends AndroidApplication {
 			// A second tap before this window is gone would open the data folder window twice.
 			return;
 		}
-		CrashLogs.setStartupIncomplete(this, false);
+		markStartup(false);
 		final Intent intent = new Intent(this, DataFolderActivity.class);
 		intent.putExtra(DataFolderActivity.EXTRA_OPEN, true);
 		startActivity(intent);

@@ -136,6 +136,10 @@ public interface WarsmashUI extends CommandErrorListener, WarsmashBaseUI {
 		return false;
 	}
 
+	/** See {@link com.etheller.warsmash.input.touch.TouchTarget#cancelMobileControls}. */
+	default void cancelMobileControls() {
+	}
+
 	void selectControlGroupSlot(int slot);
 
 	void assignControlGroupSlot(int slot, boolean add);
