@@ -227,22 +227,23 @@ final class MeleeUIMobile {
 	private final MeleeUIMobileShop shop;
 
 	// Pre-allocated batching queues so all circular icons share one roundShader bind per frame and all HUD texts draw together.
+	// The queues start at these sizes and grow (rarely, e.g. many buffs) instead of dropping what does not fit.
 	private static final int MAX_QUEUED_ICONS = 64;
 	private int queuedIconCount;
-	private final Texture[] iconQueueTex = new Texture[MAX_QUEUED_ICONS];
-	private final float[] iconQueueX = new float[MAX_QUEUED_ICONS];
-	private final float[] iconQueueY = new float[MAX_QUEUED_ICONS];
-	private final float[] iconQueueR = new float[MAX_QUEUED_ICONS];
-	private final float[] iconQueueCooldown = new float[MAX_QUEUED_ICONS];
-	private final float[] iconQueueColor = new float[MAX_QUEUED_ICONS * 4];
+	private Texture[] iconQueueTex = new Texture[MAX_QUEUED_ICONS];
+	private float[] iconQueueX = new float[MAX_QUEUED_ICONS];
+	private float[] iconQueueY = new float[MAX_QUEUED_ICONS];
+	private float[] iconQueueR = new float[MAX_QUEUED_ICONS];
+	private float[] iconQueueCooldown = new float[MAX_QUEUED_ICONS];
+	private float[] iconQueueColor = new float[MAX_QUEUED_ICONS * 4];
 
 	private static final int MAX_QUEUED_TEXTS = 96;
 	private int queuedTextCount;
-	private final String[] textQueueStr = new String[MAX_QUEUED_TEXTS];
-	private final float[] textQueueX = new float[MAX_QUEUED_TEXTS];
-	private final float[] textQueueY = new float[MAX_QUEUED_TEXTS];
-	private final float[] textQueueSize = new float[MAX_QUEUED_TEXTS];
-	private final float[] textQueueColor = new float[MAX_QUEUED_TEXTS * 4];
+	private String[] textQueueStr = new String[MAX_QUEUED_TEXTS];
+	private float[] textQueueX = new float[MAX_QUEUED_TEXTS];
+	private float[] textQueueY = new float[MAX_QUEUED_TEXTS];
+	private float[] textQueueSize = new float[MAX_QUEUED_TEXTS];
+	private float[] textQueueColor = new float[MAX_QUEUED_TEXTS * 4];
 	/**
 	 * DotA's revive queue, read from the map script (6.83d names: the heroes waiting, when each revives on the
 	 * script's game clock, and that clock). Null names or a failed read mean no countdown, only "Dead".
@@ -2759,7 +2760,7 @@ final class MeleeUIMobile {
 		this.screenProjection.setToOrtho2D(0, 0, this.layoutWidth, this.layoutHeight);
 		batch.setProjectionMatrix(this.screenProjection);
 		final Color saved = batch.getColor().cpy();
-		this.queuedIconCount = 0;
+		clearIconQueue();
 		this.queuedTextCount = 0;
 		this.healthBars.render(batch, this.layoutWidth, this.layoutHeight, this.unit);
 		flushQueuedTexts(batch);
@@ -2782,7 +2783,7 @@ final class MeleeUIMobile {
 		final CUnit driven = controlled();
 		final boolean courier = courierMode();
 		stepFeel();
-		this.queuedIconCount = 0;
+		clearIconQueue();
 		this.queuedTextCount = 0;
 
 		drawTopBar(batch);
@@ -3517,7 +3518,8 @@ final class MeleeUIMobile {
 			return -1;
 		}
 		catch (final RuntimeException e) {
-			// Another map or version: its script keeps no such queue.
+			// Another map or version: its script keeps no such queue. Logged once, as the lookup is not tried again.
+			Gdx.app.log("MeleeUIMobile", "no revive queue in the map script: " + e);
 			this.reviveQueueMissing = true;
 			return -1;
 		}
@@ -4079,6 +4081,7 @@ final class MeleeUIMobile {
 		}
 		catch (final RuntimeException e) {
 			// An ability that cannot answer: aimed as before, by the drag alone.
+			Gdx.app.error("MeleeUIMobile", "aim shape unavailable for order " + this.aimOrderId, e);
 			this.aimAbility = null;
 		}
 	}
@@ -4314,8 +4317,17 @@ final class MeleeUIMobile {
 
 	private void queueRoundIcon(final Texture texture, final float x, final float y, final float radius,
 			final float cooldown, final float r, final float g, final float b, final float a) {
-		if ((texture == null) || (this.queuedIconCount >= MAX_QUEUED_ICONS)) {
+		if (texture == null) {
 			return;
+		}
+		if (this.queuedIconCount >= this.iconQueueTex.length) {
+			final int size = this.iconQueueTex.length * 2;
+			this.iconQueueTex = java.util.Arrays.copyOf(this.iconQueueTex, size);
+			this.iconQueueX = java.util.Arrays.copyOf(this.iconQueueX, size);
+			this.iconQueueY = java.util.Arrays.copyOf(this.iconQueueY, size);
+			this.iconQueueR = java.util.Arrays.copyOf(this.iconQueueR, size);
+			this.iconQueueCooldown = java.util.Arrays.copyOf(this.iconQueueCooldown, size);
+			this.iconQueueColor = java.util.Arrays.copyOf(this.iconQueueColor, size * 4);
 		}
 		final int i = this.queuedIconCount++;
 		this.iconQueueTex[i] = texture;
@@ -4328,6 +4340,12 @@ final class MeleeUIMobile {
 		this.iconQueueColor[ci + 1] = g;
 		this.iconQueueColor[ci + 2] = b;
 		this.iconQueueColor[ci + 3] = a;
+	}
+
+	/** Empties the icon queue; no texture stays referenced after the frame. */
+	private void clearIconQueue() {
+		java.util.Arrays.fill(this.iconQueueTex, 0, this.queuedIconCount, null);
+		this.queuedIconCount = 0;
 	}
 
 	private void flushRoundIcons(final SpriteBatch batch) {
@@ -4345,7 +4363,7 @@ final class MeleeUIMobile {
 				batch.draw(this.iconQueueTex[i], this.iconQueueX[i] - (square / 2),
 						this.iconQueueY[i] - (square / 2), square, square);
 			}
-			this.queuedIconCount = 0;
+			clearIconQueue();
 			return;
 		}
 		final ShaderProgram previous = batch.getShader();
@@ -4376,13 +4394,21 @@ final class MeleeUIMobile {
 					radius * 2, crop, 1 - crop, 1 - crop, crop);
 		}
 		batch.setShader(previous);
-		this.queuedIconCount = 0;
+		clearIconQueue();
 	}
 
 	private void queueText(final String text, final float x, final float y, final float capHeight, final float r,
 			final float g, final float b, final float a) {
-		if ((this.font == null) || (text == null) || (this.queuedTextCount >= MAX_QUEUED_TEXTS)) {
+		if ((this.font == null) || (text == null)) {
 			return;
+		}
+		if (this.queuedTextCount >= this.textQueueStr.length) {
+			final int size = this.textQueueStr.length * 2;
+			this.textQueueStr = java.util.Arrays.copyOf(this.textQueueStr, size);
+			this.textQueueX = java.util.Arrays.copyOf(this.textQueueX, size);
+			this.textQueueY = java.util.Arrays.copyOf(this.textQueueY, size);
+			this.textQueueSize = java.util.Arrays.copyOf(this.textQueueSize, size);
+			this.textQueueColor = java.util.Arrays.copyOf(this.textQueueColor, size * 4);
 		}
 		final int i = this.queuedTextCount++;
 		this.textQueueStr[i] = text;
