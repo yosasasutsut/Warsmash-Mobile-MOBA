@@ -149,6 +149,11 @@ class TouchRouterFlowTest {
 		public boolean skipCinematic() {
 			return false;
 		}
+
+		@Override
+		public void cancelMobileControls() {
+			this.calls.add("cancelMobile");
+		}
 	}
 
 	private final AtomicLong clock = new AtomicLong();
@@ -211,6 +216,18 @@ class TouchRouterFlowTest {
 
 	private void finger(final PointerEvent.Action action, final long time) {
 		send(PointerEvent.Tool.FINGER, action, 100, 100, 0, time);
+	}
+
+	@Test
+	void aSchemeChangeLetsGoOfTheMobileControls() {
+		start(ControlScheme.TOUCH, TouchStyle.TAP_HOLD, PenButton.SHIFT);
+		idle(1000);
+		assertFalse(this.screen.calls.contains("cancelMobile"));
+		this.router.setScheme(ControlScheme.MOUSE_KEYBOARD);
+		idle(1100);
+		assertEquals(1, this.screen.calls.stream().filter("cancelMobile"::equals).count());
+		idle(1200);
+		assertEquals(1, this.screen.calls.stream().filter("cancelMobile"::equals).count());
 	}
 
 	@Test

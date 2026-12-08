@@ -134,6 +134,10 @@ public final class TouchInputRouter {
 			this.recognizer.onEvent(new PointerEvent(0, PointerEvent.Tool.UNKNOWN, PointerEvent.Action.CANCEL, 0, 0, 0,
 					0, 0, 0, this.clock.getAsLong()));
 			VirtualModifiers.setPenButtonHeld(false, this.penButton);
+			final InputProcessor processor = Gdx.input.getInputProcessor();
+			if (processor instanceof TouchTarget) {
+				((TouchTarget) processor).cancelMobileControls();
+			}
 		}
 		PointerEvent event;
 		while ((event = this.events.poll()) != null) {

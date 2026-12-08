@@ -1957,6 +1957,11 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 		}
 	}
 
+	@Override
+	public void cancelMobileControls() {
+		this.mobile.cancelAllPointers();
+	}
+
 	public void assignControlGroup(final int group, final boolean add) {
 		this.groups.assignControlGroup(group, add);
 	}

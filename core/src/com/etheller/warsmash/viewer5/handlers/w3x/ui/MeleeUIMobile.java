@@ -440,6 +440,8 @@ final class MeleeUIMobile {
 		if ((width == this.layoutWidth) && (height == this.layoutHeight)) {
 			return;
 		}
+		// The controls move: a touch held on one would keep the old centre, so every held touch is let go.
+		cancelAllPointers();
 		this.layoutWidth = width;
 		this.layoutHeight = height;
 		this.minimapPlaced = false;
@@ -741,9 +743,36 @@ final class MeleeUIMobile {
 		return false;
 	}
 
+	/**
+	 * Lets go of every held touch without acting on it, as a cancelled lift would: the controls went away, the screen
+	 * changed size or the control scheme changed. A walk the joystick gave stops.
+	 */
+	void cancelAllPointers() {
+		this.shop.cancelPointer();
+		this.lookPointer = Integer.MIN_VALUE;
+		this.swipeCandidate = Integer.MIN_VALUE;
+		if (this.joyPointer != Integer.MIN_VALUE) {
+			this.joyPointer = Integer.MIN_VALUE;
+			this.busySince = 0;
+		}
+		if (this.walking) {
+			this.walking = false;
+			stopWalking();
+		}
+		if (this.buttonPointer != Integer.MIN_VALUE) {
+			this.buttonPointer = Integer.MIN_VALUE;
+			this.buttonKind = Kind.NONE;
+			this.heldKey = -1;
+			if (this.carrying) {
+				this.carrying = false;
+				MobileButtonFeel.refuse();
+			}
+		}
+	}
+
 	boolean pointerUp(final int pointer, final float screenX, final float screenYDown, final boolean cancelled) {
 		if (this.shop.owns(pointer)) {
-			this.shop.release(pointer, this.layoutHeight - screenYDown);
+			this.shop.release(pointer, this.layoutHeight - screenYDown, cancelled);
 			return true;
 		}
 		if (pointer == this.lookPointer) {
@@ -1114,10 +1143,8 @@ final class MeleeUIMobile {
 
 	void update() {
 		if (!isActive()) {
-			this.joyPointer = Integer.MIN_VALUE;
-			this.buttonPointer = Integer.MIN_VALUE;
+			cancelAllPointers();
 			this.moba.follow(null);
-			this.walking = false;
 			this.attackPending = false;
 			this.spellPending = false;
 			this.busySince = 0;

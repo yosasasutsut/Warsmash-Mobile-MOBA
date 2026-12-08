@@ -628,7 +628,8 @@ public class DataFolderActivity extends Activity {
 	private void showExportResult(final ProblemReport.Result result, final String copy) {
 		this.exportingLogs = false;
 		updateExportLogsButton();
-		if (isFinishing()) {
+		// The report is built off the main thread; the activity may have been closed or recreated meanwhile.
+		if (isFinishing() || isDestroyed()) {
 			return;
 		}
 		if (result == null) {
@@ -666,7 +667,7 @@ public class DataFolderActivity extends Activity {
 	}
 
 	private void showStartupCrashDialog(final String detail) {
-		if (isFinishing()) {
+		if (isFinishing() || isDestroyed()) {
 			return;
 		}
 		final String message = (detail != null) && !detail.isEmpty()

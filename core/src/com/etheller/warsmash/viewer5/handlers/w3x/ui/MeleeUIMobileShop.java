@@ -1657,16 +1657,23 @@ final class MeleeUIMobileShop {
 		return this.pointer == pointer;
 	}
 
-	void release(final int pointer, final float y) {
+	/** @param cancelled the touch was taken away rather than lifted: no row is chosen */
+	void release(final int pointer, final float y, final boolean cancelled) {
 		if (this.pointer != pointer) {
 			return;
 		}
-		if (this.draggingList && (Math.abs(y - this.dragStartY) < (this.rowH * 0.3f))) {
+		if (!cancelled && this.draggingList && (Math.abs(y - this.dragStartY) < (this.rowH * 0.3f))) {
 			final int row = (int) ((this.bodyTop - y + this.listScroll) / this.rowH);
 			if ((row >= 0) && (row < list().size())) {
 				this.category = list().get(row);
 			}
 		}
+		this.draggingList = false;
+		this.pointer = Integer.MIN_VALUE;
+	}
+
+	/** Drops the held touch, if any, choosing nothing. */
+	void cancelPointer() {
 		this.draggingList = false;
 		this.pointer = Integer.MIN_VALUE;
 	}

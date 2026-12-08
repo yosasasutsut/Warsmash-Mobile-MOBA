@@ -88,6 +88,13 @@ public interface TouchTarget {
 		return false;
 	}
 
+	/**
+	 * Lets go of every finger the on-screen game controls hold, acting on none: the router drops them, for example when
+	 * the control scheme changes, and their lifts will not arrive.
+	 */
+	default void cancelMobileControls() {
+	}
+
 	/** Whether the selection holds a unit of the player's that can take an order. */
 	default boolean hasOrderableSelection() {
 		return false;

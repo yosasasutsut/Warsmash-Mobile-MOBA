@@ -408,6 +408,11 @@ public class MeleeToggleUI implements WarsmashUI {
 	}
 
 	@Override
+	public void cancelMobileControls() {
+		this.meleeUI.cancelMobileControls();
+	}
+
+	@Override
 	public PointKind pointKindAt(final int screenX, final int screenY) {
 		return this.meleeUI.pointKindAt(screenX, screenY);
 	}
